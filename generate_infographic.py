@@ -1,6 +1,6 @@
 """
 Infografika: Publicznosc Konkursu Chopinowskiego
-Analiza czterech ankiet (2 przed, 2 po konkursie)
+Analiza czterech ankiet — zsumowane jako 'Przed konkursem' (A1+A2) i 'Po konkursie' (A3+A4)
 """
 
 import matplotlib
@@ -9,27 +9,23 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import matplotlib.gridspec as gridspec
 import numpy as np
-from matplotlib.patches import FancyBboxPatch
 
 # ============================================================
 # KOLORY I STYL
 # ============================================================
-BG      = '#0D0D0D'
-PANEL   = '#1C1C1C'
-PANEL2  = '#222222'
-GOLD    = '#C9A84C'
-GOLD_L  = '#E8C97A'
-SILVER  = '#909090'
-WHITE   = '#F0F0F0'
-BLUE    = '#4A90D9'
-BLUE_L  = '#7ABFEE'
-JAPAN   = '#BC002D'
-DIM     = '#444444'
-PINK    = '#E87D8F'
-RED     = '#E05C5C'
-
-BEFORE_COLORS = [BLUE, BLUE_L]
-AFTER_COLORS  = [GOLD, GOLD_L]
+BG     = '#0D0D0D'
+PANEL  = '#1C1C1C'
+PANEL2 = '#222222'
+GOLD   = '#C9A84C'
+GOLD_L = '#E8C97A'
+SILVER = '#909090'
+WHITE  = '#F0F0F0'
+BLUE   = '#4A90D9'
+BLUE_L = '#7ABFEE'
+JAPAN  = '#BC002D'
+DIM    = '#444444'
+PINK   = '#E87D8F'
+RED    = '#E05C5C'
 
 plt.rcParams.update({
     'font.family':       'DejaVu Sans',
@@ -39,7 +35,7 @@ plt.rcParams.update({
     'axes.labelcolor':   SILVER,
     'xtick.color':       SILVER,
     'ytick.color':       SILVER,
-    'xtick.labelsize':   8,
+    'xtick.labelsize':   9,
     'ytick.labelsize':   8,
     'grid.color':        '#2E2E2E',
     'grid.linewidth':    0.5,
@@ -48,14 +44,28 @@ plt.rcParams.update({
     'axes.spines.right': False,
 })
 
-SURVEYS_SHORT = ['A1', 'A2', 'A3', 'A4']
-SURVEYS_LONG  = ['Ankieta 1\n(przed)', 'Ankieta 2\n(przed)', 'Ankieta 3\n(po)', 'Ankieta 4\n(po)']
-BAR_COLORS    = [BLUE, BLUE_L, GOLD, GOLD_L]
-N_VALS        = [2380, 1063, 334, 269]
+# ============================================================
+# DANE SUROWE I FUNKCJE SREDNIEJ WAZONEJ
+# ============================================================
+N1, N2, N3, N4 = 2380, 1063, 334, 269
+N_PRZED = N1 + N2   # 3443
+N_PO    = N3 + N4   # 603
+
+LABELS_2 = ['Przed konkursem\n(A1 + A2)', 'Po konkursie\n(A3 + A4)']
+COLORS_2  = [BLUE, GOLD]
 
 
-def style_ax(ax, title=None, ylabel=None, ylim=None, divider=True):
-    """Apply common styling to an axes."""
+def wp(v1, v2):
+    """Srednia wazona dla 'Przed' (A1+A2)."""
+    return (v1 * N1 + v2 * N2) / N_PRZED
+
+
+def wa(v3, v4):
+    """Srednia wazona dla 'Po' (A3+A4)."""
+    return (v3 * N3 + v4 * N4) / N_PO
+
+
+def style_ax(ax, title=None, ylabel=None, ylim=None):
     ax.set_facecolor(PANEL)
     ax.yaxis.grid(True, alpha=0.25)
     ax.set_axisbelow(True)
@@ -69,24 +79,33 @@ def style_ax(ax, title=None, ylabel=None, ylim=None, divider=True):
         ax.set_ylabel(ylabel, fontsize=8, color=SILVER)
     if ylim:
         ax.set_ylim(ylim)
-    if divider:
-        ax.axvline(x=1.5, color=GOLD, linestyle='--', alpha=0.4, lw=1.2, zorder=0)
 
 
-def add_before_after_labels(ax, y_frac=0.95):
-    """Add tiny 'przed / po' labels around divider line."""
-    ax.text(0.36, y_frac, 'PRZED', transform=ax.transAxes,
-            fontsize=6.5, color=BLUE_L, ha='right', va='top', alpha=0.8)
-    ax.text(0.40, y_frac, 'PO', transform=ax.transAxes,
-            fontsize=6.5, color=GOLD, ha='left', va='top', alpha=0.8)
+def two_bars(ax, v_przed, v_po, labels=None, ylim=None, ylabel='%',
+             title=None, val_fmt='.1f', annot_box=None):
+    """Wykres slupkowy 2 grupy: Przed vs Po."""
+    style_ax(ax, title=title, ylabel=ylabel, ylim=ylim)
+    xl = labels or LABELS_2
+    bars = ax.bar(xl, [v_przed, v_po], color=COLORS_2,
+                  alpha=0.88, width=0.42, edgecolor=BG, lw=1.2)
+    for bar, v in zip(bars, [v_przed, v_po]):
+        ax.text(bar.get_x() + bar.get_width() / 2,
+                bar.get_height() + (ylim[1] * 0.015 if ylim else 0.5),
+                f'{v:{val_fmt}}', ha='center', va='bottom',
+                fontsize=9.5, fontweight='bold', color=WHITE)
+    if annot_box:
+        ax.text(0.5, 0.88, annot_box, transform=ax.transAxes,
+                fontsize=7.5, color=GOLD_L, ha='center', va='top',
+                bbox=dict(boxstyle='round,pad=0.35', facecolor='#111',
+                          edgecolor=GOLD, alpha=0.85))
+    return bars
 
 
 # ============================================================
-# FIGURA GLOWNA
+# FIGURA GLOWNA  (9 rzedow)
 # ============================================================
-fig = plt.figure(figsize=(15, 56), facecolor=BG)
-
-HEIGHT_RATIOS = [1.3, 1.0, 1.5, 1.2, 1.2, 1.2, 1.2, 1.2, 1.8, 0.35]
+HEIGHT_RATIOS = [1.3, 1.1, 1.5, 1.2, 1.2, 1.2, 1.2, 1.8, 0.35]
+fig = plt.figure(figsize=(15, 52), facecolor=BG)
 gs = gridspec.GridSpec(
     nrows=len(HEIGHT_RATIOS), ncols=2,
     figure=fig,
@@ -98,175 +117,197 @@ gs = gridspec.GridSpec(
 
 
 # ============================================================
-# NAGLOWEK
+# NAGLOWEK  (bez legendy)
 # ============================================================
 ax_hdr = fig.add_subplot(gs[0, :])
 ax_hdr.set_facecolor('#0A0A0A')
 ax_hdr.axis('off')
 
-# Klawiatura fortepianowa (dekoracja)
 n_white = 29
 white_w = 1.0 / n_white
 for i in range(n_white):
-    rect = mpatches.Rectangle(
+    ax_hdr.add_patch(mpatches.Rectangle(
         (i * white_w + 0.001, 0.0), white_w * 0.93, 0.13,
         facecolor='#FAFAFA', edgecolor='#111', lw=0.6,
-        transform=ax_hdr.transAxes, clip_on=False
-    )
-    ax_hdr.add_patch(rect)
+        transform=ax_hdr.transAxes, clip_on=False))
 
-black_pattern = [0, 1, 3, 4, 5, 7, 8, 10, 11, 12, 14, 15, 17, 18, 19, 21, 22, 24, 25, 26, 28]
-for bp in black_pattern:
-    xb = (bp + 0.62) * white_w
-    rect = mpatches.Rectangle(
-        (xb, 0.068), white_w * 0.58, 0.08,
+for bp in [0, 1, 3, 4, 5, 7, 8, 10, 11, 12, 14, 15, 17, 18, 19, 21, 22, 24, 25, 26, 28]:
+    ax_hdr.add_patch(mpatches.Rectangle(
+        ((bp + 0.62) * white_w, 0.068), white_w * 0.58, 0.08,
         facecolor='#111', edgecolor='#333',
-        transform=ax_hdr.transAxes, clip_on=False
-    )
-    ax_hdr.add_patch(rect)
+        transform=ax_hdr.transAxes, clip_on=False))
 
 ax_hdr.text(0.5, 0.87,
             'PUBLICZNOSC KONKURSU CHOPINOWSKIEGO',
             transform=ax_hdr.transAxes,
             fontsize=22, fontweight='bold', color=GOLD,
-            ha='center', va='center', fontfamily='serif',
-            fontstyle='italic')
+            ha='center', va='center', fontfamily='serif', fontstyle='italic')
 
-ax_hdr.text(0.5, 0.60,
-            'Analiza profilu demograficznego na podstawie czterech ankiet',
+ax_hdr.text(0.5, 0.57,
+            'Analiza profilu demograficznego na podstawie czterech ankiet\n'
+            'Ankiety 1-2: przed konkursem  |  Ankiety 3-4: po konkursie',
             transform=ax_hdr.transAxes,
-            fontsize=11.5, color=SILVER, ha='center', va='center')
-
-# Legenda ankiet
-legend_items = [
-    mpatches.Patch(color=BLUE,   label='Ankieta 1 — przed konkursem  (N=2 380)'),
-    mpatches.Patch(color=BLUE_L, label='Ankieta 2 — przed konkursem  (N=1 063)'),
-    mpatches.Patch(color=GOLD,   label='Ankieta 3 — po konkursie       (N=334)'),
-    mpatches.Patch(color=GOLD_L, label='Ankieta 4 — po konkursie       (N=269)'),
-]
-ax_hdr.legend(handles=legend_items, loc='lower center', bbox_to_anchor=(0.5, 0.08),
-              ncol=4, fontsize=8.5, facecolor='#1A1A1A', edgecolor=DIM,
-              framealpha=0.9, handlelength=1.2)
+            fontsize=11, color=SILVER, ha='center', va='center', linespacing=1.6)
 
 
 # ============================================================
-# SEKCJA 1 — UCZESTNICTWO
+# SEKCJA 1 — UCZESTNICTWO  (pie chart)
 # ============================================================
-ax_part = fig.add_subplot(gs[1, :])
-style_ax(ax_part, title='UCZESTNICTWO W ANKIECIE — 7x MNIEJ ODPOWIEDZI PO KONKURSIE',
-         ylabel='Liczba odpowiedzi', divider=False)
+ax_pie_host = fig.add_subplot(gs[1, :])
+ax_pie_host.set_facecolor(PANEL)
+ax_pie_host.axis('off')
 
-bars = ax_part.bar(SURVEYS_LONG, N_VALS, color=BAR_COLORS,
-                   alpha=0.88, width=0.45, edgecolor=BG, lw=1.5)
-for bar, n in zip(bars, N_VALS):
-    ax_part.text(bar.get_x() + bar.get_width() / 2,
-                 bar.get_height() + 35,
-                 f'N = {n:,}', ha='center', va='bottom',
-                 fontsize=10.5, fontweight='bold', color=WHITE)
+# Pie w lewej polowie przestrzeni
+ax_pie = ax_pie_host.inset_axes([0.15, 0.03, 0.35, 0.94])
+ax_pie.set_facecolor(PANEL)
 
-ax_part.set_ylim(0, 2900)
-ax_part.axvline(x=1.5, color=GOLD, linestyle='--', alpha=0.45, lw=1.5)
-ax_part.text(0.74, 0.80, '7x mniej odpowiedzi\npo Konkursie',
-             transform=ax_part.transAxes, fontsize=9.5, color=GOLD_L, ha='center',
-             bbox=dict(boxstyle='round,pad=0.45', facecolor='#1A1A1A',
-                       edgecolor=GOLD, alpha=0.9))
+pie_vals   = [N_PRZED, N_PO]
+pie_labels = [f'Przed konkursem\nN = {N_PRZED:,}', f'Po konkursie\nN = {N_PO:,}']
+pie_colors = [BLUE, GOLD]
+pie_explode = (0.04, 0.08)
 
-# Strzalka "spadek"
-ax_part.annotate('',
-    xy=(2.0, 700), xytext=(0.95, 2200),
-    arrowprops=dict(arrowstyle='->', color=GOLD, lw=2.2))
+wedges, texts, autotexts = ax_pie.pie(
+    pie_vals, labels=None,
+    colors=pie_colors, explode=pie_explode,
+    autopct='%1.1f%%', startangle=90,
+    pctdistance=0.62,
+    wedgeprops=dict(edgecolor=BG, linewidth=2.5)
+)
+for at in autotexts:
+    at.set_fontsize(13)
+    at.set_fontweight('bold')
+    at.set_color(WHITE)
 
-add_before_after_labels(ax_part, 0.98)
+ax_pie.set_facecolor(PANEL)
+
+# Prawa strona — opis tekstowy
+ax_pie_host.text(0.57, 0.82, 'UCZESTNICTWO W ANKIECIE',
+                 transform=ax_pie_host.transAxes,
+                 fontsize=11, fontweight='bold', color=GOLD, ha='left', va='top')
+
+ax_pie_host.text(0.57, 0.68,
+                 f'PRZED KONKURSEM\nN = {N_PRZED:,}  (A1 + A2)',
+                 transform=ax_pie_host.transAxes,
+                 fontsize=13, fontweight='bold', color=BLUE_L, ha='left', va='top',
+                 linespacing=1.4)
+
+ax_pie_host.text(0.57, 0.44,
+                 f'PO KONKURSIE\nN = {N_PO:,}  (A3 + A4)',
+                 transform=ax_pie_host.transAxes,
+                 fontsize=13, fontweight='bold', color=GOLD_L, ha='left', va='top',
+                 linespacing=1.4)
+
+ratio = N_PRZED / N_PO
+ax_pie_host.text(0.57, 0.18,
+                 f'Przed konkursem zebrano {ratio:.1f}x\nwiecej odpowiedzi niz po.',
+                 transform=ax_pie_host.transAxes,
+                 fontsize=9.5, color=SILVER, ha='left', va='top', linespacing=1.5,
+                 bbox=dict(boxstyle='round,pad=0.45', facecolor='#1A1A1A',
+                           edgecolor=GOLD, alpha=0.85))
 
 
 # ============================================================
-# SEKCJA 2 — EFEKT JAPONSKI (pelna szerokosc)
+# SEKCJA 2 — EFEKT JAPONSKI
 # ============================================================
 ax_jp = fig.add_subplot(gs[2, :])
 style_ax(ax_jp,
-         title='EFEKT JAPONSKI — TRZYKROTNY WZROST JAPONSKOJEZYCZNYCH RESPONDENTOW PO KONKURSIE',
-         ylabel='%', divider=False)
+         title='EFEKT JAPONSKI — PONAD DWUKROTNY WZROST JAPONSKOJEZYCZNYCH RESPONDENTOW PO KONKURSIE',
+         ylabel='%')
 
-langs    = ['Polski', 'Angielski', 'Japonski', 'Inny']
-jp_data  = {
-    'A1 (przed)': [57.31, 14.16, 9.41,  19.12],
-    'A2 (przed)': [51.36, 15.33, 6.96,  26.34],
-    'A3 (po)':    [43.71, 11.08, 24.85, 20.36],
-    'A4 (po)':    [49.44, 13.38, 14.87, 22.30],
-}
-jp_colors = [BLUE, BLUE_L, GOLD, GOLD_L]
+langs      = ['Polski', 'Angielski', 'Japonski', 'Inny']
+jp_przed   = [wp(57.31, 51.36), wp(14.16, 15.33), wp(9.41, 6.96),  wp(19.12, 26.34)]
+jp_po      = [wa(43.71, 49.44), wa(11.08, 13.38), wa(24.85, 14.87), wa(20.36, 22.30)]
 
-x_jp = np.arange(len(langs))
-w_jp = 0.19
+x_jp  = np.arange(len(langs))
+w_jp  = 0.32
+b_pr  = ax_jp.bar(x_jp - w_jp/2, jp_przed, w_jp, color=BLUE, alpha=0.88,
+                   label='Przed konkursem', edgecolor=BG, lw=1)
+b_po  = ax_jp.bar(x_jp + w_jp/2, jp_po,    w_jp, color=GOLD, alpha=0.88,
+                   label='Po konkursie',    edgecolor=BG, lw=1)
 
-for idx, (label, vals) in enumerate(jp_data.items()):
-    offset = (idx - 1.5) * w_jp
-    b = ax_jp.bar(x_jp + offset, vals, w_jp,
-                  color=jp_colors[idx], alpha=0.88,
-                  label=label, edgecolor=BG, lw=0.8)
+# Wartosc nad kazdym slupkiem
+for bars in [b_pr, b_po]:
+    for bar in bars:
+        h = bar.get_height()
+        ax_jp.text(bar.get_x() + bar.get_width() / 2, h + 0.4,
+                   f'{h:.1f}%', ha='center', va='bottom', fontsize=8, color=WHITE)
 
-# Wyroznienie japonskiego slupka w A3 (idx=2, lang idx=2)
-offset_a3 = (2 - 1.5) * w_jp
-jp_x = 2 + offset_a3
-jp_y = 24.85
-ax_jp.bar([jp_x], [jp_y], w_jp,
-          color=JAPAN, alpha=1.0, edgecolor=WHITE, lw=2.0, zorder=5)
-ax_jp.text(jp_x, jp_y + 0.8, '24,85%', ha='center', va='bottom',
-           fontsize=9.5, fontweight='bold', color=JAPAN)
+# Wyroznienie japonskiego slupka Po
+jp_idx = 2
+b_po[jp_idx].set_facecolor(JAPAN)
+b_po[jp_idx].set_edgecolor(WHITE)
+b_po[jp_idx].set_linewidth(2.2)
+b_po[jp_idx].set_zorder(5)
 
-ax_jp.set_xticks(x_jp)
-ax_jp.set_xticklabels(langs, fontsize=10)
-ax_jp.set_ylim(0, 70)
-ax_jp.legend(loc='upper right', fontsize=8.5, facecolor=PANEL2,
-             edgecolor=DIM, framealpha=0.9)
-ax_jp.axvline(x=1.5, color=DIM, linestyle='--', alpha=0.3, lw=1)
-
-ax_jp.annotate('Japonski: 7% -> 25%\n(przed -> po Konkursie)',
-    xy=(jp_x, jp_y), xytext=(jp_x + 0.65, jp_y + 12),
+ax_jp.annotate(
+    f'Japonski: {jp_przed[2]:.1f}% -> {jp_po[2]:.1f}%\n(x{jp_po[2]/jp_przed[2]:.1f} po Konkursie)',
+    xy=(x_jp[jp_idx] + w_jp/2, jp_po[jp_idx]),
+    xytext=(x_jp[jp_idx] + w_jp/2 + 0.58, jp_po[jp_idx] + 9),
     fontsize=9, color=WHITE, ha='center',
     arrowprops=dict(arrowstyle='->', color=JAPAN, lw=2),
-    bbox=dict(boxstyle='round,pad=0.4', facecolor=JAPAN, edgecolor=WHITE,
-              alpha=0.85, lw=1.2))
+    bbox=dict(boxstyle='round,pad=0.4', facecolor=JAPAN, edgecolor=WHITE, alpha=0.88, lw=1.2)
+)
+
+ax_jp.set_xticks(x_jp)
+ax_jp.set_xticklabels(langs, fontsize=11)
+ax_jp.set_ylim(0, 70)
+ax_jp.legend(fontsize=9.5, facecolor=PANEL2, edgecolor=DIM, loc='upper right')
+ax_jp.yaxis.grid(True, alpha=0.25)
 
 
 # ============================================================
 # SEKCJA 3 — PLEC (lewo) + WIEK (prawo)
 # ============================================================
 ax_g = fig.add_subplot(gs[3, 0])
-style_ax(ax_g, title='PLEC RESPONDENTOW', ylabel='%', ylim=(0, 78))
+style_ax(ax_g, title='PLEC RESPONDENTOW', ylabel='%', ylim=(0, 80))
 
-gf = [55.71, 50.71, 64.67, 61.71]
-gm = [41.93, 46.19, 32.93, 36.43]
-x_g = np.arange(4)
-wg  = 0.35
-ax_g.bar(x_g - wg/2, gf, wg, color=PINK,   alpha=0.9, label='Kobieta')
-ax_g.bar(x_g + wg/2, gm, wg, color=BLUE,   alpha=0.9, label='Mezczyzna')
-ax_g.set_xticks(x_g); ax_g.set_xticklabels(SURVEYS_SHORT, fontsize=9)
-ax_g.legend(fontsize=8, facecolor=PANEL2, edgecolor=DIM)
+gf_p = wp(55.71, 50.71);  gf_a = wa(64.67, 61.71)
+gm_p = wp(41.93, 46.19);  gm_a = wa(32.93, 36.43)
 
-# Strzalka wzrostu kobiet
-ax_g.annotate('', xy=(2 - wg/2, 64), xytext=(1 - wg/2, 50.5),
+x_g = np.arange(2)
+wg  = 0.3
+ax_g.bar(x_g - wg/2, [gf_p, gf_a], wg, color=PINK,  alpha=0.9, label='Kobieta')
+ax_g.bar(x_g + wg/2, [gm_p, gm_a], wg, color=BLUE,  alpha=0.9, label='Mezczyzna')
+ax_g.set_xticks(x_g)
+ax_g.set_xticklabels(LABELS_2, fontsize=8.5)
+ax_g.legend(fontsize=8.5, facecolor=PANEL2, edgecolor=DIM)
+for v, x, dx in [(gf_p, 0, -wg/2), (gf_a, 1, -wg/2),
+                 (gm_p, 0,  wg/2), (gm_a, 1,  wg/2)]:
+    ax_g.text(x + dx, v + 1, f'{v:.1f}%', ha='center', va='bottom',
+              fontsize=8.5, fontweight='bold', color=WHITE)
+
+diff = gf_a - gf_p
+ax_g.annotate('', xy=(1 - wg/2, gf_a - 2), xytext=(0 - wg/2, gf_p + 2),
               arrowprops=dict(arrowstyle='->', color=PINK, lw=2))
-ax_g.text(2.5, 69, '+9 pp\nkobiet\npo K.', fontsize=8, color=PINK, ha='center',
-          fontweight='bold')
-add_before_after_labels(ax_g)
+ax_g.text(1.38, 73, f'+{diff:.1f} pp\nkobiet\npo K.',
+          fontsize=8.5, color=PINK, ha='center', fontweight='bold')
 
 
 ax_a = fig.add_subplot(gs[3, 1])
-style_ax(ax_a, title='WIEK RESPONDENTOW (lata)', ylabel='Wiek', ylim=(36, 52))
+style_ax(ax_a, title='WIEK RESPONDENTOW (srednia)', ylabel='Wiek (lata)', ylim=(38, 52))
 
-age_mean = [43.89, 41.29, 46.15, 45.11]
-age_med  = [45,    42,    47,    46   ]
-x_a = np.arange(4)
-ax_a.plot(x_a, age_mean, 'o-', color=GOLD,   lw=2.2, ms=9, label='Srednia', zorder=5)
-ax_a.plot(x_a, age_med,  's--', color=BLUE_L, lw=2.2, ms=9, label='Mediana', zorder=5)
-ax_a.fill_between(x_a, age_mean, age_med, alpha=0.08, color=GOLD)
-ax_a.set_xticks(x_a); ax_a.set_xticklabels(SURVEYS_SHORT, fontsize=9)
-ax_a.legend(fontsize=8, facecolor=PANEL2, edgecolor=DIM)
-ax_a.text(0.54, 0.12, 'Po Konkursie\nnieco starsi respondenci',
-          transform=ax_a.transAxes, fontsize=7.5, color=GOLD_L, ha='center',
+# Wiek — wazony po liczbie faktycznych odpowiedzi (nieco mniejszy N)
+age_p = (43.89 * 2328 + 41.29 * 1035) / (2328 + 1035)
+age_a = (46.15 * 322  + 45.11 * 262)  / (322  + 262)
+med_p = (45 * 2328 + 42 * 1035) / (2328 + 1035)
+med_a = (47 * 322  + 46 * 262)  / (322  + 262)
+
+x_a = np.arange(2)
+wa2 = 0.28
+b_mean = ax_a.bar(x_a - wa2/2, [age_p, age_a], wa2, color=GOLD,  alpha=0.88, label='Srednia')
+b_med  = ax_a.bar(x_a + wa2/2, [med_p, med_a], wa2, color=BLUE_L, alpha=0.88, label='Mediana')
+ax_a.set_xticks(x_a)
+ax_a.set_xticklabels(LABELS_2, fontsize=8.5)
+ax_a.legend(fontsize=8.5, facecolor=PANEL2, edgecolor=DIM)
+for bars in [b_mean, b_med]:
+    for bar in bars:
+        ax_a.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.2,
+                  f'{bar.get_height():.1f}', ha='center', va='bottom',
+                  fontsize=8.5, fontweight='bold', color=WHITE)
+
+ax_a.text(0.5, 0.1, 'Po Konkursie nieco starsi respondenci',
+          transform=ax_a.transAxes, fontsize=8, color=GOLD_L, ha='center',
           bbox=dict(boxstyle='round,pad=0.35', facecolor='#111', edgecolor=GOLD, alpha=0.85))
-add_before_after_labels(ax_a)
 
 
 # ============================================================
@@ -275,154 +316,144 @@ add_before_after_labels(ax_a)
 ax_co = fig.add_subplot(gs[4, 0])
 style_ax(ax_co, title='KRAJ RESPONDENTOW', ylabel='%', ylim=(0, 118))
 
-pl_vals  = [56.09, 50.99, 44.01, 48.33]
-oth_vals = [43.91, 49.01, 55.99, 51.67]
-x_co = np.arange(4)
-ax_co.bar(x_co, pl_vals,  0.5, color=RED,    alpha=0.85, label='Polska')
-ax_co.bar(x_co, oth_vals, 0.5, bottom=pl_vals, color=SILVER, alpha=0.55, label='Inne kraje')
-ax_co.set_xticks(x_co); ax_co.set_xticklabels(SURVEYS_SHORT, fontsize=9)
-ax_co.legend(fontsize=8, facecolor=PANEL2, edgecolor=DIM)
+pl_p = wp(56.09, 50.99);  pl_a = wa(44.01, 48.33)
+ot_p = 100 - pl_p;         ot_a = 100 - pl_a
+x_co = np.arange(2)
+ax_co.bar(x_co, [pl_p, pl_a], 0.45, color=RED,    alpha=0.85, label='Polska')
+ax_co.bar(x_co, [ot_p, ot_a], 0.45, bottom=[pl_p, pl_a],
+          color=SILVER, alpha=0.55, label='Inne kraje')
+ax_co.set_xticks(x_co)
+ax_co.set_xticklabels(LABELS_2, fontsize=8.5)
+ax_co.legend(fontsize=8.5, facecolor=PANEL2, edgecolor=DIM)
 
-for i, (p, o) in enumerate(zip(pl_vals, oth_vals)):
-    ax_co.text(i, p * 0.48, f'{p:.0f}%', ha='center', va='center',
-               fontsize=8.5, color=WHITE, fontweight='bold')
-    ax_co.text(i, p + o * 0.48, f'{o:.0f}%', ha='center', va='center',
-               fontsize=8.5, color=BG, fontweight='bold')
+for i, (p, o) in enumerate([(pl_p, ot_p), (pl_a, ot_a)]):
+    ax_co.text(i, p * 0.48, f'{p:.1f}%', ha='center', va='center',
+               fontsize=9, color=WHITE, fontweight='bold')
+    ax_co.text(i, p + o * 0.48, f'{o:.1f}%', ha='center', va='center',
+               fontsize=9, color=BG, fontweight='bold')
 
-ax_co.text(0.58, 0.85, 'Po Konkursie:\nbardziej\nmiedzynarodowa',
+diff_pl = pl_p - pl_a
+ax_co.text(0.5, 0.86, f'Polska: -{diff_pl:.1f} pp po Konkursie\nbardziej miedzynarodowa publicznosc',
            transform=ax_co.transAxes, fontsize=7.5, color=GOLD_L, ha='center',
            bbox=dict(boxstyle='round,pad=0.35', facecolor='#111', edgecolor=GOLD, alpha=0.85))
-add_before_after_labels(ax_co)
 
 
 ax_ci = fig.add_subplot(gs[4, 1])
-style_ax(ax_ci, title='WIELKOSC MIEJSCA ZAMIESZKANIA', ylabel='%', divider=False)
+style_ax(ax_ci, title='WIELKOSC MIEJSCA ZAMIESZKANIA', ylabel='%')
 
 city_labels = ['>10 mln', '1-10 mln', '250k-1M', '50k-250k', '<50k', 'Wies']
-v_before = [6.51,  27.39, 23.11, 19.03, 14.54, 8.53]
-v_after  = [13.47, 24.25, 23.95, 18.86, 12.28, 5.39]
-x_ci = np.arange(len(city_labels))
-wci  = 0.35
-b_bef = ax_ci.bar(x_ci - wci/2, v_before, wci, color=BLUE,  alpha=0.88, label='Przed (A1)')
-b_aft = ax_ci.bar(x_ci + wci/2, v_after,  wci, color=GOLD,  alpha=0.88, label='Po (A3)')
+cv_p = [wp(6.51,  6.11),  wp(27.39, 28.32), wp(23.11, 21.64),
+        wp(19.03, 19.19), wp(14.54, 15.52),  wp(8.53,  8.09)]
+cv_a = [wa(13.47, 10.78), wa(24.25, 24.54), wa(23.95, 26.02),
+        wa(18.86, 17.84), wa(12.28, 13.38),  wa(5.39,  6.69)]
 
-# Wyroznienie megamiast
-b_aft[0].set_edgecolor(WHITE); b_aft[0].set_linewidth(2.5)
-ax_ci.text(x_ci[0] + wci/2, 14.2, 'x2 !', ha='center', fontsize=9,
-           color=GOLD_L, fontweight='bold')
+x_ci = np.arange(len(city_labels))
+wci  = 0.33
+b_cp = ax_ci.bar(x_ci - wci/2, cv_p, wci, color=BLUE, alpha=0.88, label='Przed')
+b_ca = ax_ci.bar(x_ci + wci/2, cv_a, wci, color=GOLD, alpha=0.88, label='Po')
+
+b_ca[0].set_edgecolor(WHITE); b_ca[0].set_linewidth(2.2)
+ax_ci.text(x_ci[0] + wci/2, cv_a[0] + 0.6, 'x2!', ha='center',
+           fontsize=9, color=GOLD_L, fontweight='bold')
 
 ax_ci.set_xticks(x_ci)
-ax_ci.set_xticklabels(city_labels, fontsize=7.5, rotation=30, ha='right')
-ax_ci.legend(fontsize=8, facecolor=PANEL2, edgecolor=DIM)
+ax_ci.set_xticklabels(city_labels, fontsize=8, rotation=30, ha='right')
+ax_ci.legend(fontsize=8.5, facecolor=PANEL2, edgecolor=DIM)
 ax_ci.set_ylim(0, 36)
 
 
 # ============================================================
-# SEKCJA 5 — WYKSZTALCENIE (pelna szerokosc)
+# SEKCJA 5 — WYKSZTALCENIE
 # ============================================================
 ax_edu = fig.add_subplot(gs[5, :])
 style_ax(ax_edu,
-         title='WYKSZTALCENIE — DOMINUJE POZIOM MAGISTERSKI, PROFIL STABILNY WE WSZYSTKICH ANKIETACH',
-         ylabel='%', divider=False)
+         title='WYKSZTALCENIE — DOMINUJE POZIOM MAGISTERSKI, PROFIL STABILNY',
+         ylabel='%')
 
 edu_labels = ['Magisterskie\n(II st.)', 'Licencjat\n(I st.)', 'Doktorat',
               'Srednie', 'Policealne', 'Inne / Podst.']
-edu_data = [
-    [47.94, 18.40, 11.93, 11.64, 4.03, 5.70],
-    [45.06, 17.31, 11.67, 14.21, 4.61, 7.14],
-    [45.21, 24.25, 12.28,  8.68, 4.49, 5.09],
-    [47.96, 19.33, 14.87, 10.04, 4.09, 3.72],
-]
-x_edu = np.arange(len(edu_labels))
-w_edu = 0.19
+# A1: inne=3.36+2.39+0.29=6.04; A2: 3.57+3.10+0.47=7.14
+# A3: inne=4.19+0.90=5.09;       A4: 2.23+1.49=3.72
+edu_p = [wp(47.94, 45.06), wp(18.40, 17.31), wp(11.93, 11.67),
+         wp(11.64, 14.21), wp(4.03,  4.61),  wp(6.04,  7.14)]
+edu_a = [wa(45.21, 47.96), wa(24.25, 19.33), wa(12.28, 14.87),
+         wa(8.68,  10.04), wa(4.49,  4.09),  wa(5.09,  3.72)]
 
-for idx, (vals, col) in enumerate(zip(edu_data, BAR_COLORS)):
-    offset = (idx - 1.5) * w_edu
-    ax_edu.bar(x_edu + offset, vals, w_edu, color=col,
-               alpha=0.88, edgecolor=BG, lw=0.8,
-               label=SURVEYS_SHORT[idx])
+x_edu = np.arange(len(edu_labels))
+w_edu = 0.33
+b_ep = ax_edu.bar(x_edu - w_edu/2, edu_p, w_edu, color=BLUE, alpha=0.88,
+                   label='Przed konkursem', edgecolor=BG, lw=0.8)
+b_ea = ax_edu.bar(x_edu + w_edu/2, edu_a, w_edu, color=GOLD, alpha=0.88,
+                   label='Po konkursie',    edgecolor=BG, lw=0.8)
+
+for bars in [b_ep, b_ea]:
+    for bar in bars:
+        h = bar.get_height()
+        ax_edu.text(bar.get_x() + bar.get_width()/2, h + 0.3,
+                    f'{h:.1f}', ha='center', va='bottom', fontsize=7.5, color=WHITE)
 
 ax_edu.set_xticks(x_edu)
 ax_edu.set_xticklabels(edu_labels, fontsize=9.5)
-ax_edu.set_ylim(0, 58)
-ax_edu.legend(loc='upper right', fontsize=8.5, facecolor=PANEL2, edgecolor=DIM)
+ax_edu.set_ylim(0, 60)
+ax_edu.legend(fontsize=9.5, facecolor=PANEL2, edgecolor=DIM, loc='upper right')
+ax_edu.yaxis.grid(True, alpha=0.25)
 
 
 # ============================================================
 # SEKCJA 6 — WYKSZTALCENIE MUZ. (lewo) + GRA NA INSTR. (prawo)
 # ============================================================
 ax_me = fig.add_subplot(gs[6, 0])
-style_ax(ax_me, title='WYKSZTALCENIE MUZYCZNE', ylabel='%', ylim=(0, 65))
+style_ax(ax_me, title='WYKSZTALCENIE MUZYCZNE', ylabel='%', ylim=(0, 68))
 
-me_yes = [42.31, 43.84, 45.51, 43.49]
-me_no  = [51.68, 50.89, 49.40, 52.04]
-x_me = np.arange(4); w_me = 0.35
-ax_me.bar(x_me - w_me/2, me_yes, w_me, color=GOLD,   alpha=0.9, label='Tak')
-ax_me.bar(x_me + w_me/2, me_no,  w_me, color=SILVER, alpha=0.65, label='Nie')
-ax_me.set_xticks(x_me); ax_me.set_xticklabels(SURVEYS_SHORT, fontsize=9)
-ax_me.legend(fontsize=8, facecolor=PANEL2, edgecolor=DIM)
-ax_me.text(0.5, 0.12, '~43% ma wyksztalcenie muzyczne\nstabilne we wszystkich ankietach',
-           transform=ax_me.transAxes, fontsize=7.5, color=GOLD_L, ha='center',
+me_p_yes = wp(42.31, 43.84);  me_p_no = wp(51.68, 50.89)
+me_a_yes = wa(45.51, 43.49);  me_a_no = wa(49.40, 52.04)
+
+x_me = np.arange(2); w_me = 0.28
+ax_me.bar(x_me - w_me/2, [me_p_yes, me_a_yes], w_me, color=GOLD,  alpha=0.9, label='Tak')
+ax_me.bar(x_me + w_me/2, [me_p_no,  me_a_no],  w_me, color=SILVER, alpha=0.65, label='Nie')
+ax_me.set_xticks(x_me)
+ax_me.set_xticklabels(LABELS_2, fontsize=8.5)
+ax_me.legend(fontsize=8.5, facecolor=PANEL2, edgecolor=DIM)
+for v, x, dx in [(me_p_yes, 0, -w_me/2), (me_a_yes, 1, -w_me/2),
+                 (me_p_no,  0,  w_me/2), (me_a_no,  1,  w_me/2)]:
+    ax_me.text(x + dx, v + 0.5, f'{v:.1f}%', ha='center', va='bottom',
+               fontsize=8.5, fontweight='bold', color=WHITE)
+
+ax_me.text(0.5, 0.1, '~43% ma wyksztalcenie muzyczne — stabilne',
+           transform=ax_me.transAxes, fontsize=8, color=GOLD_L, ha='center',
            bbox=dict(boxstyle='round,pad=0.35', facecolor='#111', edgecolor=GOLD, alpha=0.85))
-add_before_after_labels(ax_me)
 
 
 ax_in = fig.add_subplot(gs[6, 1])
-style_ax(ax_in, title='GRA NA INSTRUMENCIE', ylabel='%', ylim=(0, 70))
+style_ax(ax_in, title='GRA NA INSTRUMENCIE', ylabel='%', ylim=(0, 68))
 
-in_am  = [52.35, 56.16, 54.19, 54.28]
-in_no  = [29.75, 26.62, 25.45, 26.39]
-in_pro = [12.90, 12.23, 13.77, 12.27]
-x_in = np.arange(4)
-ax_in.plot(x_in, in_am,  'o-',  color=GOLD,   lw=2.2, ms=9, label='Amatorsko')
-ax_in.plot(x_in, in_no,  's--', color=SILVER,  lw=2.2, ms=9, label='Nie gra')
-ax_in.plot(x_in, in_pro, '^:',  color=BLUE_L,  lw=2.2, ms=9, label='Zawodowo')
-ax_in.set_xticks(x_in); ax_in.set_xticklabels(SURVEYS_SHORT, fontsize=9)
-ax_in.legend(fontsize=8, facecolor=PANEL2, edgecolor=DIM)
-ax_in.text(0.5, 0.12, '~53% gra amatorsko — stabilne',
+in_p_am  = wp(52.35, 56.16);  in_a_am  = wa(54.19, 54.28)
+in_p_no  = wp(29.75, 26.62);  in_a_no  = wa(25.45, 26.39)
+in_p_pro = wp(12.90, 12.23);  in_a_pro = wa(13.77, 12.27)
+
+x_in = np.arange(2); w_in = 0.22
+b_am  = ax_in.bar(x_in - w_in,   [in_p_am,  in_a_am],  w_in, color=GOLD,  alpha=0.88, label='Amatorsko')
+b_no  = ax_in.bar(x_in,          [in_p_no,  in_a_no],  w_in, color=SILVER, alpha=0.65, label='Nie gra')
+b_pro = ax_in.bar(x_in + w_in,   [in_p_pro, in_a_pro], w_in, color=BLUE_L, alpha=0.88, label='Zawodowo')
+
+for bars in [b_am, b_no, b_pro]:
+    for bar in bars:
+        h = bar.get_height()
+        ax_in.text(bar.get_x() + bar.get_width()/2, h + 0.4,
+                   f'{h:.1f}', ha='center', va='bottom', fontsize=7.5, color=WHITE)
+
+ax_in.set_xticks(x_in)
+ax_in.set_xticklabels(LABELS_2, fontsize=8.5)
+ax_in.legend(fontsize=8.5, facecolor=PANEL2, edgecolor=DIM)
+ax_in.text(0.5, 0.1, '~53% gra amatorsko — stabilne',
            transform=ax_in.transAxes, fontsize=8, color=GOLD_L, ha='center',
            bbox=dict(boxstyle='round,pad=0.35', facecolor='#111', edgecolor=GOLD, alpha=0.85))
-add_before_after_labels(ax_in)
 
 
 # ============================================================
-# SEKCJA 7 — SES (pelna szerokosc)
+# SEKCJA 7 — WNIOSKI
 # ============================================================
-ax_ses = fig.add_subplot(gs[7, :])
-style_ax(ax_ses,
-         title='STATUS SPOLECZNO-EKONOMICZNY (SES) — NIEZMIENNIE PRZEKROJOWY (MEDIANA = 3 WE WSZYSTKICH ANKIETACH)',
-         ylabel='SES (skala 1-8)', ylim=(0, 6), divider=False)
-
-ses_means = [2.99, 3.10, 2.96, 2.95]
-ses_stds  = [1.59, 1.69, 1.65, 1.67]
-x_ses = np.arange(4)
-
-ax_ses.errorbar(x_ses, ses_means, yerr=ses_stds,
-                fmt='o-', color=GOLD, ecolor=SILVER,
-                lw=2.5, ms=11, capsize=8, capthick=2,
-                label='Srednia +/- SD', zorder=5)
-ax_ses.axhline(y=3, color=GOLD_L, linestyle=':', alpha=0.6, lw=1.8, label='Mediana = 3')
-ax_ses.fill_between(x_ses,
-                    [m - s for m, s in zip(ses_means, ses_stds)],
-                    [m + s for m, s in zip(ses_means, ses_stds)],
-                    alpha=0.07, color=GOLD)
-ax_ses.set_xticks(x_ses); ax_ses.set_xticklabels(SURVEYS_LONG, fontsize=9.5)
-ax_ses.legend(fontsize=9, facecolor=PANEL2, edgecolor=DIM, loc='upper right')
-ax_ses.axvline(x=1.5, color=GOLD, linestyle='--', alpha=0.4, lw=1.5)
-ax_ses.text(0.5, 0.78,
-            'Konkurs Chopinowski przyciaga publicznosc ze wszystkich warstw spolecznych\n'
-            'Mediana SES = 3 we wszystkich czterech ankietach — brak efektu elitarnosci',
-            transform=ax_ses.transAxes, fontsize=9.5, color=WHITE, ha='center', va='center',
-            linespacing=1.5,
-            bbox=dict(boxstyle='round,pad=0.55', facecolor='#1A1A1A',
-                      edgecolor=GOLD, alpha=0.9))
-add_before_after_labels(ax_ses)
-
-
-# ============================================================
-# SEKCJA 8 — WNIOSKI
-# ============================================================
-ax_wn = fig.add_subplot(gs[8, :])
+ax_wn = fig.add_subplot(gs[7, :])
 ax_wn.set_facecolor('#0E0E0E')
 ax_wn.axis('off')
 
@@ -433,42 +464,41 @@ ax_wn.text(0.5, 0.97,
            ha='center', va='top', fontfamily='serif', fontstyle='italic')
 
 conclusions = [
-    (JAPAN,  '1.',
-     '3x wzrost japonskojezycznych respondentow po Konkursie',
-     'Udzial japonskojezycznych respondentow wzrosl z ok. 7% do 25% (Ankieta 3).\n'
+    (JAPAN, '1.',
+     '2,4x wzrost japonskojezycznych respondentow po Konkursie',
+     f'Udzial japonskojezycznych respondentow wzrosl z {wp(9.41,6.96):.1f}% do {wa(24.85,14.87):.1f}%.\n'
      'To efekt swietnych wynikow japonskich pianistow i ogromnego zainteresowania\n'
      'tym sukcesem w japonskich mediach i mediach spolecznosciowych.'),
 
-    (PINK,   '2.',
-     'Feminizacja po Konkursie (+9 punktow procentowych)',
-     'Kobiety stanowily 56% respondentow przed Konkursem,\n'
-     'ale juz 65% po Konkursie. Silna zmiana struktury plyci\n'
+    (PINK, '2.',
+     f'Feminizacja po Konkursie (+{wa(64.67,61.71)-wp(55.71,50.71):.1f} pp kobiet)',
+     f'Kobiety stanowily {wp(55.71,50.71):.1f}% respondentow przed Konkursem,\n'
+     f'ale juz {wa(64.67,61.71):.1f}% po Konkursie. Silna zmiana struktury plci\n'
      'moze swiadczyc o specyficznym profilu fanow-obserwatorow wynikow.'),
 
-    (RED,    '3.',
-     'Internacjonalizacja: Polska z 56% do 44%',
-     'Odsetek respondentow z Polski spada z 56% (A1) do 44% (A3).\n'
-     'Konkurs wyraznie przyciaga miedzynarodowa publicznosc,\n'
-     'zas jego oddzwiek globalny narasta po ogloszeniu wynikow.'),
+    (RED, '3.',
+     f'Internacjonalizacja: Polska z {wp(56.09,50.99):.1f}% do {wa(44.01,48.33):.1f}%',
+     f'Odsetek respondentow z Polski spada o {wp(56.09,50.99)-wa(44.01,48.33):.1f} pp po Konkursie.\n'
+     'Konkurs wyraznie przyciaga miedzynarodowa publicznosc —\n'
+     'jego oddzwiek globalny narasta po ogloszeniu wynikow.'),
 
-    (GOLD,   '4.',
+    (GOLD, '4.',
      'Muzycznie swiadoma, zaangazowana publicznosc — stabilna',
-     'Okolo 43% ma wyksztalcenie muzyczne, ~53% gra amatorsko.\n'
-     'Ten profil jest wyjatkowo stabilny we wszystkich 4 ankietach —\n'
-     'to oddana, kompetentna publicznosc, niezmiennie przez caly konkurs.'),
+     f'Okolo {wp(42.31,43.84):.0f}% ma wyksztalcenie muzyczne, ~{wp(52.35,56.16):.0f}% gra amatorsko.\n'
+     'Ten profil jest wyjatkowo stabilny przed i po Konkursie —\n'
+     'to oddana, kompetentna publicznosc przez caly czas trwania wydarzenia.'),
 
-    (BLUE,   '5.',
-     '7x spadek liczby odpowiedzi przed -> po Konkursie',
-     'Liczba respondentow spada z 2 380 (A1) do 269 (A4).\n'
-     'Najwieksze zaangazowanie buduje oczekiwanie i napiecie przed startem.\n'
-     'Po zakonczeniu entuzjazm ankietowy opada, lecz profil demograficzny pozostaje zblizona.'),
+    (BLUE, '5.',
+     f'{N_PRZED/N_PO:.1f}x wiecej odpowiedzi przed niz po Konkursie',
+     f'Przed konkursem zebrano lacznie {N_PRZED:,} odpowiedzi (A1+A2),\n'
+     f'a po konkursie {N_PO:,} (A3+A4). Najwieksze zaangazowanie\n'
+     'buduje oczekiwanie przed startem — po Konkursie entuzjazm ankietowy opada.'),
 ]
 
-y_step = 0.177
+y_step  = 0.177
 y_start = 0.865
 for i, (color, num, title, desc) in enumerate(conclusions):
     y = y_start - i * y_step
-    # Kolo z numerem
     circ = mpatches.Circle((0.025, y - 0.01), radius=0.017,
                             transform=ax_wn.transAxes,
                             facecolor=color, edgecolor=WHITE, lw=1.3, clip_on=False)
@@ -477,11 +507,9 @@ for i, (color, num, title, desc) in enumerate(conclusions):
                fontsize=9, fontweight='bold',
                color=BG if color == GOLD else WHITE,
                ha='center', va='center')
-    # Tytul wniosku
     ax_wn.text(0.055, y, title, transform=ax_wn.transAxes,
                fontsize=10.5, fontweight='bold', color=color,
                ha='left', va='top')
-    # Opis
     ax_wn.text(0.055, y - 0.038, desc, transform=ax_wn.transAxes,
                fontsize=8.5, color=SILVER, ha='left', va='top', linespacing=1.45)
 
@@ -489,13 +517,13 @@ for i, (color, num, title, desc) in enumerate(conclusions):
 # ============================================================
 # STOPKA
 # ============================================================
-ax_ft = fig.add_subplot(gs[9, :])
+ax_ft = fig.add_subplot(gs[8, :])
 ax_ft.set_facecolor(BG)
 ax_ft.axis('off')
 ax_ft.text(
     0.5, 0.55,
-    'Konkurs Chopinowski  |  Analiza danych z ankiet  |  '
-    'N = 2 380 + 1 063 (przed) / 334 + 269 (po)',
+    f'Konkurs Chopinowski  |  Analiza danych z ankiet  |  '
+    f'Przed: N = {N1:,} + {N2:,} = {N_PRZED:,}   |   Po: N = {N3} + {N4} = {N_PO}',
     transform=ax_ft.transAxes, fontsize=8.5, color=DIM, ha='center', va='center'
 )
 
